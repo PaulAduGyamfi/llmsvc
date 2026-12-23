@@ -2,12 +2,16 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
+from typing import Annotated
 
-from fastapi import FastAPI, Request, Response
-from llmkit import configure, get_settings, request_id
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+from llmkit import LLMClient, StreamEvent, configure, get_settings, request_id
 
-from llmsvc.errors import register_error_handlers
+from llmsvc.errors import register_error_handlers, stream_error
+from llmsvc.provider import Provider
+from llmsvc.schemas import CompletionIn, CompletionOut, StreamDelta, StreamDone
 
 log = logging.getLogger(__name__)
 
@@ -18,7 +22,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     log.info("startup", extra={"ctx": {"service": "llmsvc"}})
     settings = get_settings()
     _app.state.settings = settings
-    yield
+    async with LLMClient(settings) as client:
+        _app.state.provider = client
+        yield
 
 
 app = FastAPI(lifespan=lifespan)
@@ -51,3 +57,53 @@ async def add_request_id(
 @app.get("/healthz")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+def get_provider(request: Request) -> Provider:
+    return request.app.state.provider
+
+
+ProviderDep = Annotated[Provider, Depends(get_provider)]
+
+
+async def open_stream(
+    body: CompletionIn, provider: ProviderDep
+) -> AsyncGenerator[AsyncGenerator[StreamEvent]]:
+    """Wait for the first event, so that an early failure still gets an error status."""
+    async with aclosing(provider.stream(body.to_llmkit())) as events:
+        first = await anext(events)
+
+        async def all_events() -> AsyncGenerator[StreamEvent]:
+            yield first
+            async for event in events:
+                yield event
+
+        yield all_events()
+
+
+@app.post("/v1/completions")
+async def create_completion(body: CompletionIn, provider: ProviderDep) -> CompletionOut:
+    result = await provider.complete(body.to_llmkit())
+    return CompletionOut(
+        text=result.text,
+        model=result.model,
+        finish_reason=result.finish_reason,
+        usage=result.usage,
+    )
+
+
+@app.post("/v1/completions/stream", response_class=EventSourceResponse)
+async def stream_completion(
+    events: Annotated[AsyncGenerator[StreamEvent], Depends(open_stream)],
+) -> AsyncGenerator[ServerSentEvent]:
+    """Send "delta" events, then one "done" or "error" event."""
+    try:
+        async for event in events:
+            if event.message is None:
+                yield ServerSentEvent(event="delta", data=StreamDelta(text=event.text))
+            else:
+                done = StreamDone(finish_reason=event.finish_reason, usage=event.usage)
+                yield ServerSentEvent(event="done", data=done)
+    except Exception as e:
+        # The 200 status has already gone out, so the error has to be an event.
+        yield ServerSentEvent(event="error", data=stream_error(e))

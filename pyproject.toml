@@ -48,4 +48,4 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
 [tool.uv.sources]
-llmkit = { git = "https://github.com/PaulAduGyamfi/llmkit" }
+llmkit = { git = "https://github.com/PaulAduGyamfi/llmkit", tag = "v0.5.0" }
