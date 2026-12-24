@@ -12,6 +12,7 @@ from llmkit import LLMClient, StreamEvent, configure, get_settings, request_id
 from llmsvc.errors import register_error_handlers, stream_error
 from llmsvc.provider import Provider
 from llmsvc.schemas import CompletionIn, CompletionOut, StreamDelta, StreamDone
+from llmsvc.telemetry import export_logs
 
 log = logging.getLogger(__name__)
 
@@ -19,12 +20,13 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     configure()
-    log.info("startup", extra={"ctx": {"service": "llmsvc"}})
-    settings = get_settings()
-    _app.state.settings = settings
-    async with LLMClient(settings) as client:
-        _app.state.provider = client
-        yield
+    with export_logs():
+        log.info("startup", extra={"ctx": {"service": "llmsvc"}})
+        settings = get_settings()
+        _app.state.settings = settings
+        async with LLMClient(settings) as client:
+            _app.state.provider = client
+            yield
 
 
 app = FastAPI(lifespan=lifespan)
