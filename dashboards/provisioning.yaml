@@ -1,0 +1,7 @@
+# Loads the dashboard into the local Grafana started by "make dashboard".
+apiVersion: 1
+providers:
+  - name: llmsvc
+    type: file
+    options:
+      path: /dashboards

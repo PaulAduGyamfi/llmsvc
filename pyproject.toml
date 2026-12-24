@@ -1,7 +1,28 @@
 [project]
 name = "llmsvc"
 version = "0.1.0"
-description = "Add your description here"
+description = "LLM completion service built with FastAPI and llmkit: JSON completions and SSE token streaming over HTTP, request validation with Pydantic, a stable error contract, request IDs, structured JSON logs, and optional OpenTelemetry export to a ready-made Grafana dashboard of cost, tokens, latency and errors."
+keywords = [
+    "llm",
+    "fastapi",
+    "llmkit",
+    "openai",
+    "async",
+    "completions",
+    "streaming",
+    "sse",
+    "pydantic",
+    "uvicorn",
+    "request-id",
+    "structured-logging",
+    "opentelemetry",
+    "grafana",
+    "loki",
+    "dashboard",
+    "observability",
+    "cost-tracking",
+    "docker",
+]
 readme = "README.md"
 authors = [
     { name = "PaulAduGyamfi", email = "pjadu7@gmail.com" }
@@ -10,6 +31,8 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.141.1",
     "llmkit",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.2",
+    "opentelemetry-instrumentation-logging>=0.67b2",
     "uvicorn[standard]>=0.53.0",
 ]
 
@@ -48,4 +71,4 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
 [tool.uv.sources]
-llmkit = { git = "https://github.com/PaulAduGyamfi/llmkit", tag = "v0.5.0" }
+llmkit = { git = "https://github.com/PaulAduGyamfi/llmkit", tag = "v0.6.1" }
