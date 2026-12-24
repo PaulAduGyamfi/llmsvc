@@ -40,6 +40,10 @@ The endpoints have no authentication. Add it before making the service public:
 A ready-made Grafana dashboard shows cost, calls, tokens, latency, errors and
 retries. It is off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 
+![Grafana dashboard with totals for cost, calls, tokens, error rate, latency and retries, charts of each over time, and a table of recent failures](docs/dashboard.png)
+
+*Shown with sample data.*
+
 ### On your computer
 
 Needs Docker, but no account.
